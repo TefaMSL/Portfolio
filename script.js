@@ -2889,14 +2889,15 @@ function renderGitHubRepos(repos, isLive, totalCount) {
     visible.push(pool[(_ghRotationOffset + i) % pool.length]);
   }
 
-  grid.innerHTML = visible.map(r => {
+  grid.classList.remove("is-rotating");
+  grid.innerHTML = visible.map((r, idx) => {
     const lang = r.language || "DevOps";
     const dotColor = GH_LANG_COLORS[lang] || "#00ff9d";
     const desc = (r.description || "Infrastructure & Security Engineering repository.").replace(/</g, "&lt;");
     const updated = formatRelativeTime(r.pushed_at);
     const updLbl = isAr ? `تحديث ${updated}` : `Updated ${updated}`;
     return `
-      <a class="gh-card" href="${r.html_url}" target="_blank" rel="noopener">
+      <a class="gh-card" style="--i:${idx}" href="${r.html_url}" target="_blank" rel="noopener">
         <div>
           <div class="gh-card-top">
             <span class="gh-repo-name">${r.name}</span>
@@ -2922,8 +2923,12 @@ function renderGitHubRepos(repos, isLive, totalCount) {
       if (typeof active !== "undefined" && active !== null) return;
       if (typeof currentMode !== "undefined" && currentMode !== "normal") return;
       if (!window._lastGhRender) return;
-      _ghRotationOffset = (_ghRotationOffset + 2) % Math.min(window._lastGhRender.repos.length, GH_PRIORITY_REPOS.length);
-      renderGitHubRepos(window._lastGhRender.repos, window._lastGhRender.isLive, window._lastGhRender.total);
+      const g = document.getElementById("gh-repo-grid");
+      if (g) g.classList.add("is-rotating");
+      setTimeout(() => {
+        _ghRotationOffset = (_ghRotationOffset + 2) % Math.min(window._lastGhRender.repos.length, GH_PRIORITY_REPOS.length);
+        renderGitHubRepos(window._lastGhRender.repos, window._lastGhRender.isLive, window._lastGhRender.total);
+      }, 280);
     }, 10000);
   }
 }
