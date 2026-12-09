@@ -2884,7 +2884,7 @@ function renderGitHubRepos(repos, isLive, totalCount) {
 
   const pool = repos.slice(0, Math.min(repos.length, GH_PRIORITY_REPOS.length));
   const visible = [];
-  const count = Math.min(6, pool.length);
+  const count = Math.min(5, pool.length);
   for (let i = 0; i < count; i++) {
     visible.push(pool[(_ghRotationOffset + i) % pool.length]);
   }
@@ -2912,7 +2912,7 @@ function renderGitHubRepos(repos, isLive, totalCount) {
       </a>
     `;
   }).join("");
-  if (pool.length > 6 && !_ghRotationTimer) {
+  if (pool.length > 5 && !_ghRotationTimer) {
     const sec = document.getElementById("gh-live-section");
     if (sec) {
       sec.addEventListener("mouseenter", () => { _ghRotationPaused = true; });
@@ -2926,7 +2926,7 @@ function renderGitHubRepos(repos, isLive, totalCount) {
       const g = document.getElementById("gh-repo-grid");
       if (g) g.classList.add("is-rotating");
       setTimeout(() => {
-        _ghRotationOffset = (_ghRotationOffset + 2) % Math.min(window._lastGhRender.repos.length, GH_PRIORITY_REPOS.length);
+        _ghRotationOffset = (_ghRotationOffset + 5) % Math.min(window._lastGhRender.repos.length, GH_PRIORITY_REPOS.length);
         renderGitHubRepos(window._lastGhRender.repos, window._lastGhRender.isLive, window._lastGhRender.total);
       }, 280);
     }, 10000);
