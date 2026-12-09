@@ -2823,6 +2823,8 @@ const GH_LANG_COLORS = {
 };
 
 const GH_PRIORITY_REPOS = [
+  "blue-team-security-auditor",
+  "incident-response-playbooks",
   "terraform-cloud-security-blueprints",
   "ansible-enterprise-automation",
   "infra-devops-toolkit",
@@ -2834,13 +2836,19 @@ const GH_PRIORITY_REPOS = [
 ];
 
 const GH_FALLBACK_REPOS = [
+  { name: "blue-team-security-auditor", description: "Blue-Team Security & Threat-Hunting Auditor: TLS/Header checker, Log IOC Hunter (Python), AD Kerberoasting Audit (PS) & Linux CIS.", language: "Python", html_url: "https://github.com/TefaMSL/blue-team-security-auditor", pushed_at: "2026-12-09T16:45:00Z", stargazers_count: 0 },
+  { name: "incident-response-playbooks", description: "NIST SP 800-61 IR Playbooks, Windows/Linux Live DFIR Triage Collectors with SHA-256, Sigma/YARA rules & Timeline Merger.", language: "PowerShell", html_url: "https://github.com/TefaMSL/incident-response-playbooks", pushed_at: "2026-12-09T16:45:00Z", stargazers_count: 0 },
   { name: "terraform-cloud-security-blueprints", description: "Terraform (HCL) Cloud & Security Blueprints for Azure Hub-and-Spoke, AWS Secure VPC & Cloudflare WAF/Zero Trust.", language: "HCL", html_url: "https://github.com/TefaMSL/terraform-cloud-security-blueprints", pushed_at: "2026-12-09T10:05:00Z", stargazers_count: 0 },
   { name: "ansible-enterprise-automation", description: "Enterprise Hybrid Automation Suite: Python dynamic inventory & TCP preflight tools, Bash vault audits & Ansible playbooks.", language: "Python", html_url: "https://github.com/TefaMSL/ansible-enterprise-automation", pushed_at: "2026-12-08T12:15:00Z", stargazers_count: 0 },
   { name: "infra-devops-toolkit", description: "Production Infrastructure & DevOps Toolkit: Cisco Python backups, Linux hardening Bash, AD/Hyper-V PowerShell & Docker.", language: "PowerShell", html_url: "https://github.com/TefaMSL/infra-devops-toolkit", pushed_at: "2026-12-06T16:00:00Z", stargazers_count: 0 },
   { name: "soc-wazuh-docker-lab", description: "SOC & SIEM Lab: Custom Wazuh XML detection rules (Cisco/Sysmon/PowerShell), Suricata IDS & Python alert responder.", language: "Python", html_url: "https://github.com/TefaMSL/soc-wazuh-docker-lab", pushed_at: "2026-12-06T21:52:00Z", stargazers_count: 0 },
   { name: "ci-cd-docker-k8s-lab", description: "End-to-end DevSecOps Lab: Python API, Multi-Stage Docker, Trivy vulnerability scan, Kubernetes manifests & Helm Chart.", language: "Dockerfile", html_url: "https://github.com/TefaMSL/ci-cd-docker-k8s-lab", pushed_at: "2026-12-06T21:05:00Z", stargazers_count: 0 },
-  { name: "devops-homelab-log", description: "Daily Engineering Runbooks: Cisco IOS, Linux, Docker, Kubernetes/Helm, Windows AD/GPO & Wazuh/pfSense notes.", language: "Shell", html_url: "https://github.com/TefaMSL/devops-homelab-log", pushed_at: "2026-12-09T10:05:00Z", stargazers_count: 0 }
+  { name: "network-automation-labs", description: "NetDevOps Labs: OSPF/BGP health check, VLAN provisioning, CIS ACL compliance audit & FortiGate/pfSense backup.", language: "Python", html_url: "https://github.com/TefaMSL/network-automation-labs", pushed_at: "2026-12-06T18:00:00Z", stargazers_count: 0 }
 ];
+
+let _ghRotationTimer = null;
+let _ghRotationOffset = 0;
+let _ghRotationPaused = false;
 
 function formatRelativeTime(iso) {
   if (!iso) return "";
@@ -2874,7 +2882,14 @@ function renderGitHubRepos(repos, isLive, totalCount) {
     }
   }
 
-  grid.innerHTML = repos.slice(0, 6).map(r => {
+  const pool = repos.slice(0, Math.min(repos.length, GH_PRIORITY_REPOS.length));
+  const visible = [];
+  const count = Math.min(6, pool.length);
+  for (let i = 0; i < count; i++) {
+    visible.push(pool[(_ghRotationOffset + i) % pool.length]);
+  }
+
+  grid.innerHTML = visible.map(r => {
     const lang = r.language || "DevOps";
     const dotColor = GH_LANG_COLORS[lang] || "#00ff9d";
     const desc = (r.description || "Infrastructure & Security Engineering repository.").replace(/</g, "&lt;");
@@ -2896,10 +2911,25 @@ function renderGitHubRepos(repos, isLive, totalCount) {
       </a>
     `;
   }).join("");
+  if (pool.length > 6 && !_ghRotationTimer) {
+    const sec = document.getElementById("gh-live-section");
+    if (sec) {
+      sec.addEventListener("mouseenter", () => { _ghRotationPaused = true; });
+      sec.addEventListener("mouseleave", () => { _ghRotationPaused = false; });
+    }
+    _ghRotationTimer = setInterval(() => {
+      if (_ghRotationPaused || document.hidden) return;
+      if (typeof active !== "undefined" && active !== null) return;
+      if (typeof currentMode !== "undefined" && currentMode !== "normal") return;
+      if (!window._lastGhRender) return;
+      _ghRotationOffset = (_ghRotationOffset + 2) % Math.min(window._lastGhRender.repos.length, GH_PRIORITY_REPOS.length);
+      renderGitHubRepos(window._lastGhRender.repos, window._lastGhRender.isLive, window._lastGhRender.total);
+    }, 10000);
+  }
 }
 
 async function loadLiveGitHubRepos() {
-  const CACHE_KEY = "msl_gh_repos_v1";
+  const CACHE_KEY = "msl_gh_repos_v2";
   try {
     const cached = sessionStorage.getItem(CACHE_KEY);
     if (cached) {
