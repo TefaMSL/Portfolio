@@ -205,12 +205,29 @@ document.addEventListener("mouseup", () => {
   requestAnimationFrame(tick);
 })();
 
-function toggleTheme() {
-  const html = document.documentElement;
-  const isDark = html.getAttribute("data-theme") === "dark";
-  html.setAttribute("data-theme", isDark ? "light" : "dark");
-  document.getElementById("theme-btn").textContent = isDark ? "🌙" : "☀";
+function applyTheme(theme) {
+  const t = theme === "light" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", t);
+  const btn = document.getElementById("theme-btn");
+  if (btn) btn.textContent = t === "light" ? "🌙" : "☀";
+  if (typeof active !== "undefined" && !active && typeof resetPageColor === "function") {
+    resetPageColor();
+  }
 }
+
+function toggleTheme() {
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  const next = isDark ? "light" : "dark";
+  applyTheme(next);
+  try { localStorage.setItem("site_theme", next); } catch (_) {}
+}
+
+(function restoreSavedTheme() {
+  try {
+    const saved = localStorage.getItem("site_theme");
+    if (saved === "light" || saved === "dark") applyTheme(saved);
+  } catch (_) {}
+})();
 
 let currentMode = "normal";
 let isTransitioningMode = false;
@@ -363,6 +380,7 @@ const ldT = setInterval(() => {
 function skipBoot() {
   if (window._bootDone) return;
   window._bootDone = true;
+  try { sessionStorage.setItem("msl_boot_seen", "1"); } catch (_) {}
   if (typeof ldT !== "undefined" && ldT) clearInterval(ldT);
   const loader = document.getElementById("loader");
   if (loader) {
@@ -379,6 +397,18 @@ function skipBoot() {
     launchHero();
   }
 }
+
+// Skip boot instantly on repeat visits within the same browser session
+try {
+  if (sessionStorage.getItem("msl_boot_seen") === "1") {
+    window._bootDone = true;
+    if (typeof ldT !== "undefined" && ldT) clearInterval(ldT);
+    const ld = document.getElementById("loader");
+    if (ld) ld.style.display = "none";
+    window.addEventListener("DOMContentLoaded", () => launchHero());
+    if (document.readyState !== "loading") launchHero();
+  }
+} catch (_) {}
 
 // Failsafe: automatically unveil hero if boot takes longer than 3.5s
 setTimeout(() => {
@@ -1285,11 +1315,37 @@ function printCV() {
   if (w) w.addEventListener("load", () => w.print());
 }
 
+function showToast(msg) {
+  let el = document.getElementById("msl-toast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "msl-toast";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
 (function () {
   var p1 = "mohamed" + "-" + "sayid";
   var p2 = "out" + "look" + ".com";
   var em = p1 + "@" + p2;
-  document.querySelectorAll('[data-mail="1"]').forEach(function (a) { a.href = "mail" + "to:" + em; });
+  window._mslEmail = em;
+  document.querySelectorAll('[data-mail="1"]').forEach(function (a) {
+    a.href = "mail" + "to:" + em;
+    a.addEventListener("click", function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(em).then(function () {
+          const isAr = (typeof currentLang !== "undefined" && currentLang === "ar");
+          showToast(isAr ? "✓ تم نسخ البريد الإلكتروني: " + em : "✓ Email copied: " + em);
+        }).catch(function () {});
+      }
+    });
+  });
   document.querySelectorAll('.em-txt').forEach(function (s) { s.textContent = em; });
 })();
 
@@ -1999,6 +2055,15 @@ function setLang(lang) {
       `;
     }
     
+    // Live GitHub Showcase (Arabic)
+    const ghTitleAr = document.getElementById("gh-live-title");
+    if (ghTitleAr) ghTitleAr.textContent = "// مستودعات GitHub المباشرة · DevOps والأتمتة والسحابة";
+    const ghAllAr = document.getElementById("gh-live-all");
+    if (ghAllAr) ghAllAr.textContent = "عرض الكل على GitHub ↗";
+    if (window._lastGhRender) {
+      renderGitHubRepos(window._lastGhRender.repos, window._lastGhRender.isLive, window._lastGhRender.total);
+    }
+
     // Command Palette
     const cmdInp = document.getElementById("cmd-input");
     if (cmdInp) cmdInp.placeholder = "ابحث عن قسم أو أمر (مثل 'ccna', 'cv', 'skills', 'ping')...";
@@ -2153,6 +2218,15 @@ function setLang(lang) {
     const da2Txt = document.getElementById("daudit-2-txt"); if (da2Txt) da2Txt.textContent = "PCI-DSS & Medical HIS/PACS Air-Gapped Subnets";
     const da3Tag = document.getElementById("daudit-3-tag"); if (da3Tag) da3Tag.textContent = "📊 AVAILABILITY:";
     const da3Txt = document.getElementById("daudit-3-txt"); if (da3Txt) da3Txt.textContent = "99.98% Core Uptime · Sub-Second Gateway Failover";
+
+    // Live GitHub Showcase (English)
+    const ghTitleEn = document.getElementById("gh-live-title");
+    if (ghTitleEn) ghTitleEn.textContent = "// LIVE GITHUB · DEVOPS, CLOUD & AUTOMATION LABS";
+    const ghAllEn = document.getElementById("gh-live-all");
+    if (ghAllEn) ghAllEn.textContent = "View All on GitHub ↗";
+    if (window._lastGhRender) {
+      renderGitHubRepos(window._lastGhRender.repos, window._lastGhRender.isLive, window._lastGhRender.total);
+    }
 
     // Command Palette
     const cmdInp = document.getElementById("cmd-input");
@@ -2342,17 +2416,23 @@ const CMD_ITEMS = [
   { id: "skills", nameEn: "Technical Skills", nameAr: "المهارات والترسانة التقنية", ico: "⚡", action: () => goPage("skills") },
   { id: "projects", nameEn: "IT Projects", nameAr: "مشاريع البنية التحتية", ico: "🚀", action: () => goPage("projects") },
   { id: "homelab", nameEn: "Virtualization & Homelab", nameAr: "المختبر الافتراضي والسيرفرات", ico: "🖥️", action: () => goPage("homelab") },
-  { id: "certgallery", nameEn: "12 Official Certificates", nameAr: "معرض الشهادات المعتمدة", ico: "📜", action: () => goPage("certgallery") },
+  { id: "services", nameEn: "IT Services & Consulting", nameAr: "الخدمات التقنية والاستشارات", ico: "🛠️", action: () => goPage("services") },
   { id: "casestudies", nameEn: "Architecture Case Studies", nameAr: "دراسات الحالة المعمارية", ico: "💡", action: () => goPage("casestudies") },
   { id: "education", nameEn: "Education & Degrees", nameAr: "الخلفية الأكاديمية والشهادات", ico: "🎓", action: () => goPage("education") },
+  { id: "certgallery", nameEn: "12 Official Certificates", nameAr: "معرض الشهادات المعتمدة", ico: "📜", action: () => goPage("certgallery") },
   { id: "achievements", nameEn: "Key Milestones & Wins", nameAr: "أبرز الإنجازات والنجاحات", ico: "🏆", action: () => goPage("achievements") },
+  { id: "techlibrary", nameEn: "Tech Library & SOPs", nameAr: "المكتبة التقنية والأدلة", ico: "📚", action: () => goPage("techlibrary") },
+  { id: "analysis", nameEn: "Visual Skill Analysis", nameAr: "تحليل المهارات والبيانات", ico: "📊", action: () => goPage("analysis") },
+  { id: "socialproof", nameEn: "Testimonials & Social Proof", nameAr: "التوصيات وآراء الشركاء", ico: "⭐", action: () => goPage("socialproof") },
   { id: "contact", nameEn: "Contact & Reach Out", nameAr: "تواصل معي مباشرة", ico: "📡", action: () => goPage("contact") },
+  { id: "copy-email", nameEn: "Copy Email Address", nameAr: "نسخ البريد الإلكتروني", ico: "📋", action: () => { const em = window._mslEmail || "mohamed-sayid@outlook.com"; if (navigator.clipboard) navigator.clipboard.writeText(em); showToast(currentLang === "ar" ? "✓ تم نسخ البريد الإلكتروني: " + em : "✓ Email copied: " + em); } },
   { id: "github", nameEn: "Open GitHub Profile (@TefaMSL)", nameAr: "فتح حساب GitHub (@TefaMSL)", ico: "🐙", action: () => { window.open("https://github.com/TefaMSL", "_blank"); } },
   { id: "cv", nameEn: "Download Official CV (PDF)", nameAr: "تحميل السيرة الذاتية (CV)", ico: "📄", action: () => { window.open("Mohamed%20Sayid%20Lotfy%20CV.pdf", "_blank"); } },
   { id: "certs-pdf", nameEn: "Download Certificates Booklet (PDF)", nameAr: "تحميل كتيب الشهادات (PDF)", ico: "📜", action: () => { window.open("Certificates.pdf", "_blank"); } },
   { id: "vcard", nameEn: "Save Contact to Phone (.vcf)", nameAr: "حفظ جهة الاتصال في الهاتف (.vcf)", ico: "📲", action: () => downloadVCard() },
   { id: "ai", nameEn: "Ask MSL AI Assistant", nameAr: "سؤال المساعد الذكي MSL", ico: "🤖", action: () => toggleAIAssistant() },
-  { id: "cli", nameEn: "Open CLI Terminal Mode", nameAr: "فتح سطر الأوامر (Terminal)", ico: "💻", action: () => openCLI() },
+  { id: "cli", nameEn: "Open CLI Terminal Mode", nameAr: "فتح سطر الأوامر (Terminal)", ico: "💻", action: () => setMode("cli") },
+  { id: "theme", nameEn: "Toggle Light / Dark Theme", nameAr: "تبديل المظهر الفاتح / الداكن", ico: "🌓", action: () => toggleTheme() },
   { id: "lang", nameEn: "Switch Language (عربي / English)", nameAr: "تبديل اللغة (English / عربي)", ico: "🌐", action: () => toggleLang() }
 ];
 
@@ -2760,25 +2840,34 @@ const GH_FALLBACK_REPOS = [
 
 function formatRelativeTime(iso) {
   if (!iso) return "";
+  const isAr = (typeof currentLang !== "undefined" && currentLang === "ar");
   const diffMs = Date.now() - new Date(iso).getTime();
   const mins = Math.max(1, Math.floor(diffMs / 60000));
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) return isAr ? `منذ ${mins} د` : `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
+  if (hrs < 24) return isAr ? `منذ ${hrs} س` : `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
-  if (days < 30) return `${days}d ago`;
+  if (days < 30) return isAr ? `منذ ${days} يوم` : `${days}d ago`;
   return new Date(iso).toISOString().slice(0, 10);
 }
 
 function renderGitHubRepos(repos, isLive, totalCount) {
+  window._lastGhRender = { repos, isLive, total: totalCount };
   const grid = document.getElementById("gh-repo-grid");
   const statusEl = document.getElementById("gh-live-status");
   if (!grid) return;
+  const isAr = (typeof currentLang !== "undefined" && currentLang === "ar");
 
   if (statusEl) {
-    statusEl.textContent = isLive
-      ? `● LIVE · ${totalCount || repos.length} Public Repos`
-      : `● @TefaMSL · ${repos.length} Featured Labs`;
+    if (isAr) {
+      statusEl.textContent = isLive
+        ? `● مباشر · ${totalCount || repos.length} مستودع عام`
+        : `● @TefaMSL · ${repos.length} مختبرات مميزة`;
+    } else {
+      statusEl.textContent = isLive
+        ? `● LIVE · ${totalCount || repos.length} Public Repos`
+        : `● @TefaMSL · ${repos.length} Featured Labs`;
+    }
   }
 
   grid.innerHTML = repos.slice(0, 6).map(r => {
@@ -2786,6 +2875,7 @@ function renderGitHubRepos(repos, isLive, totalCount) {
     const dotColor = GH_LANG_COLORS[lang] || "#00ff9d";
     const desc = (r.description || "Infrastructure & Security Engineering repository.").replace(/</g, "&lt;");
     const updated = formatRelativeTime(r.pushed_at);
+    const updLbl = isAr ? `تحديث ${updated}` : `Updated ${updated}`;
     return `
       <a class="gh-card" href="${r.html_url}" target="_blank" rel="noopener">
         <div>
@@ -2797,7 +2887,7 @@ function renderGitHubRepos(repos, isLive, totalCount) {
         </div>
         <div class="gh-card-meta">
           <span class="gh-lang"><span class="gh-lang-dot" style="background:${dotColor}"></span>${lang}</span>
-          <span class="gh-updated">Updated ${updated}</span>
+          <span class="gh-updated">${updLbl}</span>
         </div>
       </a>
     `;
