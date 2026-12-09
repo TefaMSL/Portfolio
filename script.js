@@ -177,9 +177,36 @@ setInterval(() => {
 }, 60);
 
 const cur = document.getElementById("cur"), cr = document.getElementById("cur-r");
-let mx = 0, my = 0, rx = 0, ry = 0;
-document.addEventListener("mousemove", e => { mx = e.clientX; my = e.clientY });
-(function tick() { cur.style.left = mx + "px"; cur.style.top = my + "px"; rx += (mx - rx) * .11; ry += (my - ry) * .11; cr.style.left = rx + "px"; cr.style.top = ry + "px"; requestAnimationFrame(tick) })();
+let mx = -100, my = -100, rx = -100, ry = -100;
+const INTERACTIVE_SEL = "a, button, .nc, .noc-card, .gh-card, .topo-node, .et-badge, .cmd-item, input, textarea, [onclick]";
+document.addEventListener("mousemove", e => {
+  mx = e.clientX; my = e.clientY;
+  const isOver = !!(e.target && e.target.closest && e.target.closest(INTERACTIVE_SEL));
+  if (cur) cur.classList.toggle("cur-hover", isOver);
+  if (cr) cr.classList.toggle("cur-hover", isOver);
+});
+document.addEventListener("mousedown", e => {
+  if (cur) cur.classList.add("cur-down");
+  if (cr) cr.classList.add("cur-down");
+  if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
+    const rip = document.createElement("div");
+    rip.className = "cur-ripple";
+    rip.style.left = e.clientX + "px";
+    rip.style.top = e.clientY + "px";
+    document.body.appendChild(rip);
+    setTimeout(() => rip.remove(), 520);
+  }
+});
+document.addEventListener("mouseup", () => {
+  if (cur) cur.classList.remove("cur-down");
+  if (cr) cr.classList.remove("cur-down");
+});
+(function tick() {
+  if (cur) { cur.style.left = mx + "px"; cur.style.top = my + "px"; }
+  rx += (mx - rx) * .18; ry += (my - ry) * .18;
+  if (cr) { cr.style.left = rx + "px"; cr.style.top = ry + "px"; }
+  requestAnimationFrame(tick);
+})();
 
 function toggleTheme() {
   const html = document.documentElement;
@@ -374,6 +401,7 @@ function launchHero() {
     .to("#h1a", { clipPath: "inset(0 0 0% 0)", duration: .75, ease: "power4.out" }, "-=.1")
     .to("#h1b", { clipPath: "inset(0 0 0% 0)", duration: .75, ease: "power4.out" }, "-=.55")
     .to("#hrole", { opacity: 1, duration: .5 }, "-=.3")
+    .to("#hero-typewriter", { opacity: 1, duration: .45 }, "-=.25")
     .to("#hsub", { opacity: 1, duration: .55 }, "-=.2")
     .to("#hmet", { opacity: 1, duration: .5 }, "-=.2")
     .to("#hbtns", { opacity: 1, duration: .5 }, "-=.2");
@@ -420,11 +448,19 @@ function launchHero() {
       onStart: () => {
         const hs = document.getElementById("hstats");
         if (hs) hs.style.opacity = "1";
+        if (typeof animateHeroStats === "function") animateHeroStats();
       }
     }
   );
 
-  // Enterprise Trust Bar Entrance & Badges Stagger
+  // Reveal Live GitHub Section & Start Live Engines
+  gsap.fromTo("#gh-live-section",
+    { opacity: 0, y: 18 },
+    { opacity: 1, y: 0, duration: 0.55, delay: 1.55, ease: "power3.out" }
+  );
+  if (typeof initLivePortfolioEngines === "function") initLivePortfolioEngines();
+
+  // Enterprise Trust Bar Entrance (single-line rotating ticker handles badge transitions)
   gsap.fromTo("#etrust",
     { opacity: 0, y: 16 },
     {
@@ -438,10 +474,6 @@ function launchHero() {
         if (et) et.style.opacity = "1";
       }
     }
-  );
-  gsap.fromTo(".et-badge",
-    { opacity: 0, scale: 0.95 },
-    { opacity: 1, scale: 1, stagger: 0.06, duration: 0.4, delay: 1.7, ease: "power2.out" }
   );
 
   // Nav Cards
@@ -2202,6 +2234,7 @@ const NOC_PINGS = {
 function runNocPing(target) {
   const out = document.getElementById("noc-term-out");
   if (!out || !NOC_PINGS[target]) return;
+  window._nocPingHoldUntil = Date.now() + 6500;
   out.innerHTML = '<div class="noc-t-line green">Transmitting ICMP packets...</div>';
   setTimeout(() => {
     const lines = NOC_PINGS[target];
@@ -2289,6 +2322,7 @@ const CMD_ITEMS = [
   { id: "education", nameEn: "Education & Degrees", nameAr: "الخلفية الأكاديمية والشهادات", ico: "🎓", action: () => goPage("education") },
   { id: "achievements", nameEn: "Key Milestones & Wins", nameAr: "أبرز الإنجازات والنجاحات", ico: "🏆", action: () => goPage("achievements") },
   { id: "contact", nameEn: "Contact & Reach Out", nameAr: "تواصل معي مباشرة", ico: "📡", action: () => goPage("contact") },
+  { id: "github", nameEn: "Open GitHub Profile (@TefaMSL)", nameAr: "فتح حساب GitHub (@TefaMSL)", ico: "🐙", action: () => { window.open("https://github.com/TefaMSL", "_blank"); } },
   { id: "cv", nameEn: "Download Official CV (PDF)", nameAr: "تحميل السيرة الذاتية (CV)", ico: "📄", action: () => { window.open("Mohamed%20Sayid%20Lotfy%20CV.pdf", "_blank"); } },
   { id: "certs-pdf", nameEn: "Download Certificates Booklet (PDF)", nameAr: "تحميل كتيب الشهادات (PDF)", ico: "📜", action: () => { window.open("Certificates.pdf", "_blank"); } },
   { id: "vcard", nameEn: "Save Contact to Phone (.vcf)", nameAr: "حفظ جهة الاتصال في الهاتف (.vcf)", ico: "📲", action: () => downloadVCard() },
@@ -2411,3 +2445,367 @@ window.addEventListener("keydown", (e) => {
     }
   }
 });
+
+/* ══════════════════════════════════════════════════════════════════════
+   LIVE PORTFOLIO ENGINE: NOC Sparkline, Syslog Ticker, GitHub Live Feed,
+   3D Card Tilt & Spotlight, Animated Stat Counters & Role Typewriter
+   ══════════════════════════════════════════════════════════════════════ */
+let _liveEnginesStarted = false;
+
+function initLivePortfolioEngines() {
+  if (_liveEnginesStarted) return;
+  _liveEnginesStarted = true;
+  startRoleTypewriter();
+  startNocLiveTelemetry();
+  startEnterpriseTicker();
+  initCardTiltAndSpotlight();
+  loadLiveGitHubRepos();
+}
+
+/* 0. Single-Line Rotating Enterprise Clients Ticker */
+function startEnterpriseTicker() {
+  const wrap = document.getElementById("etrust");
+  const badges = Array.from(document.querySelectorAll("#etrust-list .et-badge"));
+  const dots = Array.from(document.querySelectorAll("#etrust-dots .et-dot"));
+  if (!wrap || badges.length < 2) return;
+
+  let idx = 0;
+  let paused = false;
+
+  function show(nextIdx) {
+    if (nextIdx === idx) return;
+    const prev = badges[idx];
+    const next = badges[nextIdx];
+    prev.classList.remove("et-active");
+    prev.classList.add("et-exit");
+    setTimeout(() => prev.classList.remove("et-exit"), 420);
+
+    next.classList.remove("et-exit");
+    next.classList.add("et-active");
+
+    dots.forEach((d, i) => d.classList.toggle("active", i === nextIdx));
+    idx = nextIdx;
+  }
+
+  dots.forEach((dot, i) => {
+    dot.addEventListener("click", () => show(i));
+  });
+  wrap.addEventListener("mouseenter", () => { paused = true; });
+  wrap.addEventListener("mouseleave", () => { paused = false; });
+
+  setInterval(() => {
+    if (!paused) show((idx + 1) % badges.length);
+  }, 3200);
+}
+
+/* 1. Animated Hero Stat Counters */
+function animateHeroStats() {
+  const specs = [
+    { el: document.querySelectorAll("#hstats .hstat-n")[0], target: 5, suffix: "" },
+    { el: document.querySelectorAll("#hstats .hstat-n")[1], target: 5, suffix: "" },
+    { el: document.querySelectorAll("#hstats .hstat-n")[2], target: 90, suffix: "%" },
+    { el: document.querySelectorAll("#hstats .hstat-n")[3], target: 99, suffix: "%+" }
+  ];
+  specs.forEach(({ el, target, suffix }) => {
+    if (!el) return;
+    const obj = { v: 0 };
+    gsap.to(obj, {
+      v: target,
+      duration: 1.25,
+      ease: "power2.out",
+      onUpdate: () => { el.textContent = Math.round(obj.v) + suffix; }
+    });
+  });
+}
+
+/* 2. Dynamic Role Typewriter */
+function startRoleTypewriter() {
+  const el = document.getElementById("tw-text");
+  if (!el) return;
+  const phrasesEn = [
+    "Cisco CCNA · L3 OSPF · 5-Site Enterprise Core",
+    "Terraform (HCL) · Ansible · Python NetDevOps",
+    "Wazuh SIEM · Suricata IDS · Fortinet & pfSense",
+    "Hyper-V HA · VMware ESXi · Veeam Immutable DR"
+  ];
+  const phrasesAr = [
+    "شبكات سيسكو CCNA · توجيه OSPF · إدارة 5 فروع",
+    "أتمتة البنية التحتية · Terraform · Ansible · Python",
+    "أمن المعلومات · Wazuh SIEM · Fortinet & pfSense",
+    "الخوادم الافتراضية · Hyper-V · VMware · Veeam DR"
+  ];
+  let pIdx = 0, cIdx = 0, deleting = false;
+
+  function step() {
+    const list = (typeof currentLang !== "undefined" && currentLang === "ar") ? phrasesAr : phrasesEn;
+    const phrase = list[pIdx % list.length];
+    if (!deleting) {
+      cIdx++;
+      el.textContent = phrase.slice(0, cIdx);
+      if (cIdx >= phrase.length) {
+        deleting = true;
+        setTimeout(step, 2100);
+        return;
+      }
+      setTimeout(step, 42);
+    } else {
+      cIdx--;
+      el.textContent = phrase.slice(0, Math.max(0, cIdx));
+      if (cIdx <= 0) {
+        deleting = false;
+        pIdx = (pIdx + 1) % list.length;
+        setTimeout(step, 350);
+        return;
+      }
+      setTimeout(step, 22);
+    }
+  }
+  step();
+}
+
+/* 3. Live NOC Sparkline + Telemetry Fluctuation + Syslog Ticker */
+function startNocLiveTelemetry() {
+  const canvas = document.getElementById("noc-sparkline");
+  const rttEl = document.getElementById("noc-live-rtt");
+  const bwEl = document.getElementById("noc-live-bw");
+  const clkEl = document.getElementById("noc-live-clock");
+  const kpi1Sub = document.getElementById("noc-kpi-1-sub");
+
+  const POINTS = 48;
+  const rttData = Array.from({ length: POINTS }, (_, i) => 11.5 + Math.sin(i * 0.35) * 1.1 + (Math.random() - 0.5) * 0.7);
+  const bwData  = Array.from({ length: POINTS }, (_, i) => 1.35 + Math.cos(i * 0.25) * 0.2 + (Math.random() - 0.5) * 0.12);
+
+  function drawSparkline() {
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width, h = canvas.height;
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    ctx.clearRect(0, 0, w, h);
+
+    // Subtle horizontal grid
+    ctx.strokeStyle = isLight ? "rgba(30,106,154,0.12)" : "rgba(74,144,184,0.14)";
+    ctx.lineWidth = 1;
+    [0.25, 0.5, 0.75].forEach(r => {
+      ctx.beginPath(); ctx.moveTo(0, h * r); ctx.lineTo(w, h * r); ctx.stroke();
+    });
+
+    // Throughput area (cyan)
+    ctx.beginPath();
+    bwData.forEach((val, idx) => {
+      const x = (idx / (POINTS - 1)) * w;
+      const y = h - ((val - 0.8) / 1.2) * (h - 8) - 4;
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = isLight ? "#1e6a9a" : "#00c9ff";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // RTT line (emerald)
+    ctx.beginPath();
+    rttData.forEach((val, idx) => {
+      const x = (idx / (POINTS - 1)) * w;
+      const y = h - ((val - 9) / 6) * (h - 8) - 4;
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = isLight ? "#0f766e" : "#00ff9d";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Live head dot
+    const lastRtt = rttData[rttData.length - 1];
+    const headY = h - ((lastRtt - 9) / 6) * (h - 8) - 4;
+    ctx.beginPath();
+    ctx.arc(w - 2, headY, 3, 0, Math.PI * 2);
+    ctx.fillStyle = isLight ? "#0f766e" : "#00ff9d";
+    ctx.fill();
+  }
+
+  function updateClock() {
+    if (!clkEl) return;
+    try {
+      clkEl.textContent = new Date().toLocaleTimeString("en-GB", { hour12: false }) + " EET";
+    } catch (_) {
+      clkEl.textContent = new Date().toTimeString().slice(0, 8);
+    }
+  }
+
+  drawSparkline();
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  setInterval(() => {
+    const nextRtt = Math.max(9.8, Math.min(14.2, rttData[rttData.length - 1] + (Math.random() - 0.5) * 0.9));
+    const nextBw  = Math.max(1.05, Math.min(1.88, bwData[bwData.length - 1] + (Math.random() - 0.5) * 0.14));
+    rttData.shift(); rttData.push(nextRtt);
+    bwData.shift();  bwData.push(nextBw);
+    if (rttEl) rttEl.textContent = nextRtt.toFixed(1) + "ms";
+    if (bwEl)  bwEl.textContent  = nextBw.toFixed(2) + " Gbps";
+    if (kpi1Sub && (!currentLang || currentLang === "en")) {
+      kpi1Sub.textContent = `OSPF Area 0 · L3 · ${nextRtt.toFixed(1)}ms`;
+    }
+    drawSparkline();
+  }, 1100);
+
+  // Live Syslog Event Ticker (pauses briefly when user triggers manual PING)
+  const SYSLOGS = [
+    { c: "green", t: "[OK]  OSPF neighbor 10.0.1.2 (Branch-03) FULL/DR — RTT 1.3ms" },
+    { c: "cyan",  t: "[SEC] Wazuh SIEM: 0 critical alerts · Suricata ruleset synced" },
+    { c: "green", t: "[OPS] Ansible NetDevOps: 204 Cisco configs backed up cleanly" },
+    { c: "cyan",  t: "[DR]  Veeam ZFS immutable snapshot verified (RPO 14m · RTO <2h)" },
+    { c: "green", t: "[IAC] Terraform drift audit: Azure Hub-Spoke & Cloudflare WAF OK" },
+    { c: "cyan",  t: "[AD]  DC01/DC02 replication healthy · GPO patch compliance 98%" }
+  ];
+  let sIdx = 0;
+  setInterval(() => {
+    if (window._nocPingHoldUntil && Date.now() < window._nocPingHoldUntil) return;
+    const out = document.getElementById("noc-term-out");
+    if (!out) return;
+    const ev = SYSLOGS[sIdx % SYSLOGS.length];
+    sIdx++;
+    const ts = new Date().toTimeString().slice(0, 8);
+    out.innerHTML = `<div class="noc-t-line ${ev.c}">[${ts}] ${ev.t}</div>`;
+  }, 4200);
+}
+
+/* 4. 3D Card Tilt & Cursor Spotlight Glow */
+function initCardTiltAndSpotlight() {
+  if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) return;
+  const TILT_SEL = ".nc, .noc-card, .gh-card";
+  let activeCard = null;
+
+  document.addEventListener("mousemove", (e) => {
+    const card = e.target && e.target.closest ? e.target.closest(TILT_SEL) : null;
+    if (activeCard && activeCard !== card) {
+      activeCard.style.transform = "";
+      activeCard = null;
+    }
+    if (!card) return;
+    activeCard = card;
+    const rect = card.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    card.style.setProperty("--mx", x + "px");
+    card.style.setProperty("--my", y + "px");
+
+    const rx = ((y / rect.height) - 0.5) * -7;
+    const ry = ((x / rect.width) - 0.5) * 7;
+    const lift = card.classList.contains("noc-card") ? -2 : -5;
+    card.style.transform = `perspective(700px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(${lift}px)`;
+  });
+
+  document.addEventListener("mouseleave", () => {
+    if (activeCard) { activeCard.style.transform = ""; activeCard = null; }
+  });
+}
+
+/* 5. Live GitHub Repositories Showcase (@TefaMSL) */
+const GH_LANG_COLORS = {
+  Python: "#3572A5",
+  HCL: "#844FBA",
+  Shell: "#89e051",
+  PowerShell: "#012456",
+  Dockerfile: "#384d54",
+  JavaScript: "#f1e05a",
+  HTML: "#e34c26",
+  CSS: "#563d7c",
+  TypeScript: "#3178c6"
+};
+
+const GH_PRIORITY_REPOS = [
+  "terraform-cloud-security-blueprints",
+  "ansible-enterprise-automation",
+  "infra-devops-toolkit",
+  "soc-wazuh-docker-lab",
+  "ci-cd-docker-k8s-lab",
+  "network-automation-labs",
+  "devops-homelab-iac",
+  "devops-homelab-log"
+];
+
+const GH_FALLBACK_REPOS = [
+  { name: "terraform-cloud-security-blueprints", description: "Terraform (HCL) Cloud & Security Blueprints for Azure Hub-and-Spoke, AWS Secure VPC & Cloudflare WAF/Zero Trust.", language: "HCL", html_url: "https://github.com/TefaMSL/terraform-cloud-security-blueprints", pushed_at: "2026-12-09T10:05:00Z", stargazers_count: 0 },
+  { name: "ansible-enterprise-automation", description: "Enterprise Hybrid Automation Suite: Python dynamic inventory & TCP preflight tools, Bash vault audits & Ansible playbooks.", language: "Python", html_url: "https://github.com/TefaMSL/ansible-enterprise-automation", pushed_at: "2026-12-08T12:15:00Z", stargazers_count: 0 },
+  { name: "infra-devops-toolkit", description: "Production Infrastructure & DevOps Toolkit: Cisco Python backups, Linux hardening Bash, AD/Hyper-V PowerShell & Docker.", language: "PowerShell", html_url: "https://github.com/TefaMSL/infra-devops-toolkit", pushed_at: "2026-12-06T16:00:00Z", stargazers_count: 0 },
+  { name: "soc-wazuh-docker-lab", description: "SOC & SIEM Lab: Custom Wazuh XML detection rules (Cisco/Sysmon/PowerShell), Suricata IDS & Python alert responder.", language: "Python", html_url: "https://github.com/TefaMSL/soc-wazuh-docker-lab", pushed_at: "2026-12-06T21:52:00Z", stargazers_count: 0 },
+  { name: "ci-cd-docker-k8s-lab", description: "End-to-end DevSecOps Lab: Python API, Multi-Stage Docker, Trivy vulnerability scan, Kubernetes manifests & Helm Chart.", language: "Dockerfile", html_url: "https://github.com/TefaMSL/ci-cd-docker-k8s-lab", pushed_at: "2026-12-06T21:05:00Z", stargazers_count: 0 },
+  { name: "devops-homelab-log", description: "Daily Engineering Runbooks: Cisco IOS, Linux, Docker, Kubernetes/Helm, Windows AD/GPO & Wazuh/pfSense notes.", language: "Shell", html_url: "https://github.com/TefaMSL/devops-homelab-log", pushed_at: "2026-12-09T10:05:00Z", stargazers_count: 0 }
+];
+
+function formatRelativeTime(iso) {
+  if (!iso) return "";
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const mins = Math.max(1, Math.floor(diffMs / 60000));
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(iso).toISOString().slice(0, 10);
+}
+
+function renderGitHubRepos(repos, isLive, totalCount) {
+  const grid = document.getElementById("gh-repo-grid");
+  const statusEl = document.getElementById("gh-live-status");
+  if (!grid) return;
+
+  if (statusEl) {
+    statusEl.textContent = isLive
+      ? `● LIVE · ${totalCount || repos.length} Public Repos`
+      : `● @TefaMSL · ${repos.length} Featured Labs`;
+  }
+
+  grid.innerHTML = repos.slice(0, 6).map(r => {
+    const lang = r.language || "DevOps";
+    const dotColor = GH_LANG_COLORS[lang] || "#00ff9d";
+    const desc = (r.description || "Infrastructure & Security Engineering repository.").replace(/</g, "&lt;");
+    const updated = formatRelativeTime(r.pushed_at);
+    return `
+      <a class="gh-card" href="${r.html_url}" target="_blank" rel="noopener">
+        <div>
+          <div class="gh-card-top">
+            <span class="gh-repo-name">${r.name}</span>
+            <span class="gh-repo-arr">↗</span>
+          </div>
+          <p class="gh-repo-desc">${desc}</p>
+        </div>
+        <div class="gh-card-meta">
+          <span class="gh-lang"><span class="gh-lang-dot" style="background:${dotColor}"></span>${lang}</span>
+          <span class="gh-updated">Updated ${updated}</span>
+        </div>
+      </a>
+    `;
+  }).join("");
+}
+
+async function loadLiveGitHubRepos() {
+  const CACHE_KEY = "msl_gh_repos_v1";
+  try {
+    const cached = sessionStorage.getItem(CACHE_KEY);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Date.now() - parsed.ts < 10 * 60 * 1000 && Array.isArray(parsed.repos)) {
+        renderGitHubRepos(parsed.repos, true, parsed.total);
+        return;
+      }
+    }
+  } catch (_) {}
+
+  try {
+    const res = await fetch("https://api.github.com/users/TefaMSL/repos?per_page=30&sort=pushed", {
+      headers: { Accept: "application/vnd.github+json" }
+    });
+    if (!res.ok) throw new Error("GitHub API " + res.status);
+    const all = await res.json();
+    const publicRepos = all.filter(r => !r.fork && r.name !== "TefaMSL");
+    const prioritized = [
+      ...GH_PRIORITY_REPOS.map(n => publicRepos.find(r => r.name === n)).filter(Boolean),
+      ...publicRepos.filter(r => !GH_PRIORITY_REPOS.includes(r.name))
+    ];
+    try {
+      sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), repos: prioritized, total: all.length }));
+    } catch (_) {}
+    renderGitHubRepos(prioritized, true, all.length);
+  } catch (_) {
+    renderGitHubRepos(GH_FALLBACK_REPOS, false, GH_FALLBACK_REPOS.length);
+  }
+}
