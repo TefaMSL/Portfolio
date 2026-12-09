@@ -357,7 +357,7 @@ function addBootLine(text, status) {
 
 let lineIdx = 0;
 const ldT = setInterval(() => {
-  pct += Math.random() * 8 + 4;
+  pct += Math.random() * 3.5 + 2.2;
   if (pct > 100) pct = 100;
 
   pEl.textContent = Math.floor(pct) + "%";
@@ -370,24 +370,27 @@ const ldT = setInterval(() => {
 
   if (pct >= 100) {
     clearInterval(ldT);
+    while (lineIdx < bootLines.length) {
+      addBootLine(bootLines[lineIdx].t, bootLines[lineIdx].s);
+      lineIdx++;
+    }
     tEl.textContent = "SYSTEM_READY: TRUE";
     tEl.style.color = "var(--grn)";
     setTimeout(() => {
       skipBoot();
-    }, 700);
+    }, 650);
   }
-}, 60);
+}, 85);
 
 function skipBoot() {
   if (window._bootDone) return;
   window._bootDone = true;
-  try { sessionStorage.setItem("msl_boot_seen", "1"); } catch (_) {}
   if (typeof ldT !== "undefined" && ldT) clearInterval(ldT);
   const loader = document.getElementById("loader");
   if (loader) {
     gsap.to(loader, {
       opacity: 0,
-      duration: 0.35,
+      duration: 0.45,
       ease: "power2.out",
       onComplete: () => {
         loader.style.display = "none";
@@ -399,24 +402,12 @@ function skipBoot() {
   }
 }
 
-// Skip boot instantly on repeat visits within the same browser session
-try {
-  if (sessionStorage.getItem("msl_boot_seen") === "1") {
-    window._bootDone = true;
-    if (typeof ldT !== "undefined" && ldT) clearInterval(ldT);
-    const ld = document.getElementById("loader");
-    if (ld) ld.style.display = "none";
-    window.addEventListener("DOMContentLoaded", () => launchHero());
-    if (document.readyState !== "loading") launchHero();
-  }
-} catch (_) {}
-
-// Failsafe: automatically unveil hero if boot takes longer than 3.5s
+// Failsafe: automatically unveil hero if boot takes longer than 5.5s
 setTimeout(() => {
   if (!window._bootDone) {
     skipBoot();
   }
-}, 3500);
+}, 5500);
 
 function launchHero() {
   if (window._heroLaunched) return;
