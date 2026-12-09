@@ -177,14 +177,17 @@ setInterval(() => {
 }, 60);
 
 const cur = document.getElementById("cur"), cr = document.getElementById("cur-r");
-let mx = -100, my = -100, rx = -100, ry = -100;
+let mx = -100, my = -100, rx = -100, ry = -100, lastHover = false;
 const INTERACTIVE_SEL = "a, button, .nc, .noc-card, .gh-card, .topo-node, .et-badge, .cmd-item, input, textarea, [onclick]";
 document.addEventListener("mousemove", e => {
   mx = e.clientX; my = e.clientY;
   const isOver = !!(e.target && e.target.closest && e.target.closest(INTERACTIVE_SEL));
-  if (cur) cur.classList.toggle("cur-hover", isOver);
-  if (cr) cr.classList.toggle("cur-hover", isOver);
-});
+  if (isOver !== lastHover) {
+    lastHover = isOver;
+    if (cur) cur.classList.toggle("cur-hover", isOver);
+    if (cr) cr.classList.toggle("cur-hover", isOver);
+  }
+}, { passive: true });
 document.addEventListener("mousedown", e => {
   if (cur) cur.classList.add("cur-down");
   if (cr) cr.classList.add("cur-down");
@@ -194,17 +197,17 @@ document.addEventListener("mousedown", e => {
     rip.style.left = e.clientX + "px";
     rip.style.top = e.clientY + "px";
     document.body.appendChild(rip);
-    setTimeout(() => rip.remove(), 520);
+    setTimeout(() => rip.remove(), 460);
   }
-});
+}, { passive: true });
 document.addEventListener("mouseup", () => {
   if (cur) cur.classList.remove("cur-down");
   if (cr) cr.classList.remove("cur-down");
-});
+}, { passive: true });
 (function tick() {
-  if (cur) { cur.style.left = mx + "px"; cur.style.top = my + "px"; }
-  rx += (mx - rx) * .18; ry += (my - ry) * .18;
-  if (cr) { cr.style.left = rx + "px"; cr.style.top = ry + "px"; }
+  if (cur) cur.style.transform = `translate3d(${mx - 3}px,${my - 2}px,0)`;
+  rx += (mx - rx) * .2; ry += (my - ry) * .2;
+  if (cr) cr.style.transform = `translate3d(${rx.toFixed(1)}px,${ry.toFixed(1)}px,0)`;
   requestAnimationFrame(tick);
 })();
 
@@ -2629,11 +2632,18 @@ function startNocLiveTelemetry() {
     }
   }
 
+  function isHomeVisible() {
+    if (document.hidden) return false;
+    const pg = document.getElementById("pg-home");
+    return !!(pg && pg.style.display !== "none" && pg.offsetParent !== null);
+  }
+
   drawSparkline();
   updateClock();
-  setInterval(updateClock, 1000);
+  setInterval(() => { if (isHomeVisible()) updateClock(); }, 1000);
 
   setInterval(() => {
+    if (!isHomeVisible()) return;
     const nextRtt = Math.max(9.8, Math.min(14.2, rttData[rttData.length - 1] + (Math.random() - 0.5) * 0.9));
     const nextBw  = Math.max(1.05, Math.min(1.88, bwData[bwData.length - 1] + (Math.random() - 0.5) * 0.14));
     rttData.shift(); rttData.push(nextRtt);
@@ -2644,9 +2654,9 @@ function startNocLiveTelemetry() {
       kpi1Sub.textContent = `OSPF Area 0 · L3 · ${nextRtt.toFixed(1)}ms`;
     }
     drawSparkline();
-  }, 1100);
+  }, 1400);
 
-  // Live Syslog Event Ticker (pauses briefly when user triggers manual PING)
+  // Live Syslog Event Ticker (pauses when away from home or during manual PING)
   const SYSLOGS = [
     { c: "green", t: "[OK]  OSPF neighbor 10.0.1.2 (Branch-03) FULL/DR — RTT 1.3ms" },
     { c: "cyan",  t: "[SEC] Wazuh SIEM: 0 critical alerts · Suricata ruleset synced" },
@@ -2657,6 +2667,7 @@ function startNocLiveTelemetry() {
   ];
   let sIdx = 0;
   setInterval(() => {
+    if (!isHomeVisible()) return;
     if (window._nocPingHoldUntil && Date.now() < window._nocPingHoldUntil) return;
     const out = document.getElementById("noc-term-out");
     if (!out) return;
@@ -2664,38 +2675,31 @@ function startNocLiveTelemetry() {
     sIdx++;
     const ts = new Date().toTimeString().slice(0, 8);
     out.innerHTML = `<div class="noc-t-line ${ev.c}">[${ts}] ${ev.t}</div>`;
-  }, 4200);
+  }, 4500);
 }
 
-/* 4. 3D Card Tilt & Cursor Spotlight Glow */
+/* 4. Smooth rAF-Throttled Cursor Spotlight Glow (Zero Transform Conflict) */
 function initCardTiltAndSpotlight() {
   if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) return;
-  const TILT_SEL = ".nc, .noc-card, .gh-card";
-  let activeCard = null;
+  const SPOT_SEL = ".nc, .noc-card, .gh-card";
+  let pending = false;
+  let lastEvt = null;
 
   document.addEventListener("mousemove", (e) => {
-    const card = e.target && e.target.closest ? e.target.closest(TILT_SEL) : null;
-    if (activeCard && activeCard !== card) {
-      activeCard.style.transform = "";
-      activeCard = null;
-    }
-    if (!card) return;
-    activeCard = card;
-    const rect = card.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    card.style.setProperty("--mx", x + "px");
-    card.style.setProperty("--my", y + "px");
-
-    const rx = ((y / rect.height) - 0.5) * -7;
-    const ry = ((x / rect.width) - 0.5) * 7;
-    const lift = card.classList.contains("noc-card") ? -2 : -5;
-    card.style.transform = `perspective(700px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(${lift}px)`;
-  });
-
-  document.addEventListener("mouseleave", () => {
-    if (activeCard) { activeCard.style.transform = ""; activeCard = null; }
-  });
+    lastEvt = e;
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      const ev = lastEvt;
+      if (!ev || !ev.target || !ev.target.closest) return;
+      const card = ev.target.closest(SPOT_SEL);
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty("--mx", (ev.clientX - rect.left) + "px");
+      card.style.setProperty("--my", (ev.clientY - rect.top) + "px");
+    });
+  }, { passive: true });
 }
 
 /* 5. Live GitHub Repositories Showcase (@TefaMSL) */

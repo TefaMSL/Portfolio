@@ -39,23 +39,23 @@ body{background:var(--bg);color:var(--txt);font-family:var(--mono);cursor:none;t
 
 #mx{position:fixed;inset:0;z-index:0;opacity:var(--mxo);pointer-events:none;transition:opacity .4s, z-index 0s}
 
-/* ══ HIGH-VISIBILITY TACTICAL CURSOR (DYNAMIC PAGE ACCENT) ══ */
-#cur{position:fixed;top:0;left:0;width:22px;height:22px;pointer-events:none;z-index:99999;transform:translate(-3px,-2px);transition:transform .12s ease,opacity .2s ease;filter:drop-shadow(0 0 7px var(--acc)) drop-shadow(0 2px 4px rgba(0,0,0,.9))}
-#cur .cur-arrow{fill:var(--acc);stroke:#040a0f;stroke-width:1.9;stroke-linejoin:round;transition:fill .35s ease,stroke .18s ease}
+/* ══ HIGH-VISIBILITY TACTICAL CURSOR (GPU-ACCELERATED, DYNAMIC PAGE ACCENT) ══ */
+#cur{position:fixed;top:0;left:0;width:22px;height:22px;pointer-events:none;z-index:99999;will-change:transform;contain:layout style}
+#cur svg{display:block;transition:transform .12s ease}
+#cur .cur-arrow{fill:var(--acc);stroke:#040a0f;stroke-width:2;stroke-linejoin:round;transition:fill .3s ease,stroke .18s ease}
 #cur.cur-hover .cur-arrow{fill:#ffffff;stroke:var(--acc);stroke-width:2.1}
-#cur.cur-down{transform:translate(-3px,-2px) scale(.86)}
-[data-theme="light"] #cur{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--acc) 55%,transparent)) drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+#cur.cur-down svg{transform:scale(.86)}
 [data-theme="light"] #cur .cur-arrow{fill:var(--acc);stroke:#ffffff;stroke-width:2.2}
 [data-theme="light"] #cur.cur-hover .cur-arrow{fill:#0a1a28;stroke:var(--acc);stroke-width:2.2}
 
-#cur-r{width:34px;height:34px;border:1.9px solid var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent);border-radius:50%;position:fixed;top:0;left:0;pointer-events:none;z-index:99998;transform:translate(-50%,-50%);transition:width .2s cubic-bezier(.22,1,.36,1),height .2s cubic-bezier(.22,1,.36,1),border-color .35s ease,background .35s ease,box-shadow .35s ease,opacity .2s ease;box-shadow:0 0 14px color-mix(in srgb,var(--acc) 40%,transparent)}
-#cur-r.cur-hover{width:48px;height:48px;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 16%,transparent);box-shadow:0 0 22px color-mix(in srgb,var(--acc) 55%,transparent)}
-#cur-r.cur-down{width:24px;height:24px;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 28%,transparent)}
-[data-theme="light"] #cur-r{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent);box-shadow:0 0 10px color-mix(in srgb,var(--acc) 30%,transparent)}
+#cur-r{width:34px;height:34px;margin-left:-17px;margin-top:-17px;border:1.9px solid var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent);border-radius:50%;position:fixed;top:0;left:0;pointer-events:none;z-index:99998;will-change:transform;contain:layout style;transition:width .18s ease,height .18s ease,margin .18s ease,border-color .3s ease,background .3s ease}
+#cur-r.cur-hover{width:46px;height:46px;margin-left:-23px;margin-top:-23px;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 15%,transparent)}
+#cur-r.cur-down{width:24px;height:24px;margin-left:-12px;margin-top:-12px;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 26%,transparent)}
+[data-theme="light"] #cur-r{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
 [data-theme="light"] #cur-r.cur-hover{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,transparent)}
 
-.cur-ripple{position:fixed;width:12px;height:12px;border:2px solid var(--acc);border-radius:50%;pointer-events:none;z-index:99997;transform:translate(-50%,-50%) scale(1);opacity:.9;animation:curRipple .5s cubic-bezier(.22,1,.36,1) forwards}
-@keyframes curRipple{to{transform:translate(-50%,-50%) scale(4.2);opacity:0}}
+.cur-ripple{position:fixed;width:12px;height:12px;border:2px solid var(--acc);border-radius:50%;pointer-events:none;z-index:99997;transform:translate(-50%,-50%) scale(1);opacity:.85;will-change:transform,opacity;animation:curRipple .45s cubic-bezier(.22,1,.36,1) forwards}
+@keyframes curRipple{to{transform:translate(-50%,-50%) scale(4);opacity:0}}
 
 @media (pointer:coarse){
   body,a,button,.brand,.bar-btn,.si,.hm a,.hbtn,.nc,.noc-tab,.noc-ping-btn,.topo-node{cursor:auto !important}
