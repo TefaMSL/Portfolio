@@ -235,6 +235,7 @@ let isTransitioningMode = false;
 function setMode(m) {
   if (currentMode === m || isTransitioningMode) return;
   currentMode = m;
+  if (typeof updateMobMenuJump === "function") updateMobMenuJump();
   isTransitioningMode = true;
 
   const cli = document.getElementById("cli");
@@ -595,6 +596,7 @@ function goPage(id, pushHash = true) {
     .to(ov, { opacity: 1, x: 0, duration: 0.24, ease: "power3.out", force3D: true }, 0.06);
 
   gsap.to(pt, { opacity: 1, duration: 0.2, delay: 0.08 });
+  if (typeof updateMobMenuJump === "function") updateMobMenuJump();
   if (id === "skills" || id === "analysis") animateBars(id);
   if (id === "analysis") {
     setTimeout(initSkillsChart, 120);
@@ -634,6 +636,7 @@ function goHome(pushHash = true) {
   document.getElementById("back-btn").style.display = "none";
   gsap.to(pt, { opacity: 0, duration: 0.16 });
   resetPageColor();
+  if (typeof updateMobMenuJump === "function") setTimeout(updateMobMenuJump, 60);
 
   if (pushHash && window.location.hash) {
     try {
@@ -2271,6 +2274,7 @@ function setLang(lang) {
   if (typeof applyAllPageTranslations === "function") {
     applyAllPageTranslations(lang);
   }
+  if (typeof updateMobMenuJump === "function") updateMobMenuJump();
 
   // If a subpage is currently open, update its title immediately
   if (active) {
@@ -2926,3 +2930,50 @@ async function loadLiveGitHubRepos() {
     renderGitHubRepos(GH_FALLBACK_REPOS, false, GH_FALLBACK_REPOS.length);
   }
 }
+
+/* 6. Mobile Quick-Jump to Sections Menu Button */
+function updateMobMenuJump() {
+  const btn = document.getElementById("mob-menu-jump");
+  if (!btn) return;
+  const isHome = (!active) && (typeof currentMode === "undefined" || currentMode === "normal");
+  btn.classList.toggle("mmj-hidden", !isHome);
+  if (!isHome) return;
+
+  const home = document.getElementById("pg-home");
+  const nav = document.getElementById("nav-cards");
+  const txt = document.getElementById("mob-menu-txt");
+  const arr = document.getElementById("mob-menu-arr");
+  if (!home || !nav || !txt || !arr) return;
+
+  const isAr = (typeof currentLang !== "undefined" && currentLang === "ar");
+  const atMenu = home.scrollTop >= (nav.offsetTop - 80);
+  if (atMenu) {
+    txt.textContent = isAr ? "لأعلى" : "Top";
+    arr.textContent = "↑";
+  } else {
+    txt.textContent = isAr ? "القوائم" : "Menu";
+    arr.textContent = "↓";
+  }
+}
+
+function scrollToMobileMenu() {
+  if (typeof currentMode !== "undefined" && currentMode === "cli") setMode("normal");
+  if (typeof active !== "undefined" && active) goHome();
+  const home = document.getElementById("pg-home");
+  const nav = document.getElementById("nav-cards");
+  if (!home || !nav) return;
+
+  const targetTop = Math.max(0, nav.offsetTop - 16);
+  const atMenu = home.scrollTop >= (nav.offsetTop - 80);
+  home.scrollTo({
+    top: atMenu ? 0 : targetTop,
+    behavior: "smooth"
+  });
+}
+
+(function initMobMenuJump() {
+  const home = document.getElementById("pg-home");
+  if (home) home.addEventListener("scroll", updateMobMenuJump, { passive: true });
+  window.addEventListener("DOMContentLoaded", updateMobMenuJump);
+  updateMobMenuJump();
+})();
