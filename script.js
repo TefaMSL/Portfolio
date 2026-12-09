@@ -2634,8 +2634,9 @@ function startNocLiveTelemetry() {
 
   function isHomeVisible() {
     if (document.hidden) return false;
-    const pg = document.getElementById("pg-home");
-    return !!(pg && pg.style.display !== "none" && pg.offsetParent !== null);
+    if (typeof active !== "undefined" && active !== null) return false;
+    if (typeof currentMode !== "undefined" && currentMode !== "normal") return false;
+    return true;
   }
 
   drawSparkline();
