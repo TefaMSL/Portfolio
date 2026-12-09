@@ -67,34 +67,37 @@ const maskASCII = [
 ];
 
 let showHacked = false;
+window._pageTransitioning = false;
 
-setInterval(() => {
+let _lastMxFrame = 0;
+function renderMatrixFrame(now) {
+  requestAnimationFrame(renderMatrixFrame);
+  if (document.hidden || window._pageTransitioning) return;
+  if (now - _lastMxFrame < 38) return; // smooth ~26-30fps rain, zero main-thread blocking
+  _lastMxFrame = now;
+
   const isLight = document.documentElement.getAttribute("data-theme") === "light";
   if (isLight) {
-    cx.fillStyle = "rgba(242,245,248,.06)"; cx.fillRect(0, 0, cv.width, cv.height);
+    cx.fillStyle = "rgba(242,245,248,.07)"; cx.fillRect(0, 0, cv.width, cv.height);
+    cx.font = FS + "px IBM Plex Mono,monospace";
     for (let i = 0; i < drops.length; i++) {
       const r = Math.random();
       if (r > .97) cx.fillStyle = "rgba(10,30,50,1)";
       else if (r > .85) cx.fillStyle = "rgba(20,60,100,.9)";
       else cx.fillStyle = "rgba(30,80,130,.6)";
-      cx.font = FS + "px IBM Plex Mono,monospace";
       cx.fillText(CHARS[Math.floor(Math.random() * CHARS.length)], i * FS, drops[i] * FS);
       if (drops[i] * FS > cv.height && Math.random() > .976) drops[i] = 0;
       drops[i]++;
     }
   } else {
-    if (showHacked) {
-      cx.fillStyle = "rgba(4,10,15,0.08)";
-    } else {
-      cx.fillStyle = "rgba(4,10,15,0.04)"; // Original slower fade
-    }
+    cx.fillStyle = showHacked ? "rgba(4,10,15,0.08)" : "rgba(4,10,15,0.05)";
     cx.fillRect(0, 0, cv.width, cv.height);
+    cx.font = FS + "px IBM Plex Mono,monospace";
 
     for (let i = 0; i < drops.length; i++) {
       const r = Math.random();
       const x = i;
       const y = drops[i];
-      cx.font = FS + "px IBM Plex Mono,monospace";
       let char = CHARS[Math.floor(Math.random() * CHARS.length)];
 
       let inMask = false;
@@ -108,34 +111,25 @@ setInterval(() => {
 
         if (x >= startX && x < startX + mCols && y >= startY && y < startY + mRows) {
           maskChar = maskASCII[y - startY][x - startX];
-          if (maskChar !== ' ') {
-            inMask = true;
-          }
+          if (maskChar !== ' ') inMask = true;
         }
       }
 
       if (inMask) {
         if (maskChar === 'O') {
-          cx.fillStyle = "#ff0000";
-          cx.shadowBlur = 10;
-          cx.shadowColor = "#ff0000";
+          cx.fillStyle = "#ff0000"; cx.shadowBlur = 10; cx.shadowColor = "#ff0000";
         } else if (maskChar === 'x') {
-          cx.fillStyle = "#ff3333";
-          cx.shadowBlur = 8;
-          cx.shadowColor = "#ff0000";
+          cx.fillStyle = "#ff3333"; cx.shadowBlur = 8; cx.shadowColor = "#ff0000";
         } else {
-          cx.fillStyle = "rgba(255, 0, 0, 0.6)";
-          cx.shadowBlur = 2;
-          cx.shadowColor = "#ff0000";
+          cx.fillStyle = "rgba(255, 0, 0, 0.6)"; cx.shadowBlur = 2; cx.shadowColor = "#ff0000";
         }
       } else {
-        cx.shadowBlur = 0;
         if (showHacked) {
+          cx.shadowBlur = 0;
           if (r > .98) cx.fillStyle = "rgba(255,255,255,0.3)";
           else if (r > .90) cx.fillStyle = "rgba(46, 204, 113, 0.4)";
           else cx.fillStyle = "rgba(46, 204, 113, 0.08)";
         } else {
-          // ORIGINAL BLUE THEME COLORS from 'may be'
           if (r > .97) cx.fillStyle = "rgba(200,235,255,1)";
           else if (r > .85) cx.fillStyle = "rgba(74,144,184,1)";
           else cx.fillStyle = "rgba(74,144,184,0.65)";
@@ -147,7 +141,6 @@ setInterval(() => {
       drops[i]++;
     }
 
-    // Draw static hacked box overlay
     if (showHacked) {
       const boxText = " SYSTEM FAILURE // HACKED BY TEFA ";
       cx.font = "bold " + (FS + 2) + "px IBM Plex Mono,monospace";
@@ -174,7 +167,8 @@ setInterval(() => {
       cx.shadowBlur = 0;
     }
   }
-}, 60);
+}
+requestAnimationFrame(renderMatrixFrame);
 
 const cur = document.getElementById("cur"), cr = document.getElementById("cur-r");
 let mx = -100, my = -100, rx = -100, ry = -100, lastHover = false;
@@ -544,22 +538,36 @@ function goPage(id, pushHash = true) {
   const ov = document.getElementById("pg-" + id);
   if (!ov) return;
   const home = document.getElementById("pg-home");
+  const prevOv = active ? document.getElementById("pg-" + active) : null;
   active = id;
+  window._pageTransitioning = true;
   applyPageColor(id);
-  gsap.set(ov, { display: "block", opacity: 0, x: "4%" });
+
+  gsap.killTweensOf([home, ov, prevOv].filter(Boolean));
+  if (prevOv && prevOv !== ov) gsap.set(prevOv, { display: "none", clearProps: "opacity,x,xPercent,transform" });
+
+  gsap.set(ov, { display: "block", opacity: 0, x: 28, force3D: true });
   ov.scrollTop = 0;
   document.getElementById("prog-b").style.width = "0";
   const bb = document.getElementById("back-btn");
   bb.style.display = "flex";
-  const pt = document.getElementById("page-title"); 
+  const pt = document.getElementById("page-title");
   pt.textContent = (currentLang === "ar" && AR_NAMES[id]) ? AR_NAMES[id] : (NAMES[id] || id.toUpperCase());
-  gsap.timeline({ onComplete: () => { gsap.set([home, ov], { clearProps: "filter" }) } })
-    .to(home, { x: "-4%", opacity: 0, filter: "blur(4px)", duration: .35, ease: "power2.inOut" })
-    .fromTo(ov, { filter: "blur(4px)" }, { opacity: 1, x: "0%", filter: "blur(0px)", duration: .4, ease: "power2.out" }, "-=.1");
-  gsap.to(pt, { opacity: 1, duration: .3, delay: .18 });
+
+  gsap.timeline({
+    onComplete: () => {
+      gsap.set(home, { display: "none", clearProps: "x,transform" });
+      gsap.set(ov, { clearProps: "x,transform" });
+      window._pageTransitioning = false;
+    }
+  })
+    .to(home, { x: -24, opacity: 0, duration: 0.18, ease: "power2.in", force3D: true }, 0)
+    .to(ov, { opacity: 1, x: 0, duration: 0.24, ease: "power3.out", force3D: true }, 0.06);
+
+  gsap.to(pt, { opacity: 1, duration: 0.2, delay: 0.08 });
   if (id === "skills" || id === "analysis") animateBars(id);
   if (id === "analysis") {
-    setTimeout(initSkillsChart, 150);
+    setTimeout(initSkillsChart, 120);
   }
 
   if (pushHash && window.location.hash !== "#" + id) {
@@ -576,11 +584,25 @@ function goHome(pushHash = true) {
   const ov = document.getElementById("pg-" + active);
   const home = document.getElementById("pg-home");
   const pt = document.getElementById("page-title");
-  gsap.timeline({ onComplete: () => { gsap.set(ov, { display: "none", clearProps: "opacity,x,filter" }); active = null; document.getElementById("prog-b").style.width = "0" } })
-    .to(ov, { opacity: 0, x: "4%", filter: "blur(4px)", duration: .35, ease: "power2.inOut" })
-    .fromTo(home, { x: "-4%", opacity: 0, filter: "blur(4px)" }, { x: "0%", opacity: 1, filter: "blur(0px)", duration: .4, ease: "power2.out" }, "-=.1");
+  window._pageTransitioning = true;
+
+  gsap.killTweensOf([home, ov].filter(Boolean));
+  gsap.set(home, { display: "block", x: -24, opacity: 0, force3D: true });
+
+  gsap.timeline({
+    onComplete: () => {
+      gsap.set(ov, { display: "none", clearProps: "opacity,x,transform" });
+      gsap.set(home, { clearProps: "x,transform" });
+      active = null;
+      window._pageTransitioning = false;
+      document.getElementById("prog-b").style.width = "0";
+    }
+  })
+    .to(ov, { opacity: 0, x: 24, duration: 0.18, ease: "power2.in", force3D: true }, 0)
+    .to(home, { x: 0, opacity: 1, duration: 0.24, ease: "power3.out", force3D: true }, 0.06);
+
   document.getElementById("back-btn").style.display = "none";
-  gsap.to(pt, { opacity: 0, duration: .2 });
+  gsap.to(pt, { opacity: 0, duration: 0.16 });
   resetPageColor();
 
   if (pushHash && window.location.hash) {

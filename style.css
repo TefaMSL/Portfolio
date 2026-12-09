@@ -3364,6 +3364,18 @@ html[dir="rtl"] .etrust-compact .etrust-hdr {
   flex-direction: row-reverse;
 }
 
+/* ══ HIGH-FPS GPU PAGE COMPOSITING ══ */
+#pg-home, .pov {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+#bar {
+  backdrop-filter: blur(10px) !important;
+  will-change: transform;
+}
+
+
 
 
 
